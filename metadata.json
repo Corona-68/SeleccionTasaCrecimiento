@@ -1,0 +1,5 @@
+{
+  "name": "Calculadora de Crecimiento TDPA",
+  "description": "Herramienta interactiva para el cálculo de tasas de crecimiento de Tránsito Diario Promedio Anual (TDPA) mediante modelos de regresión y media geométrica.",
+  "requestFramePermissions": []
+}
