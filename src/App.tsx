@@ -173,25 +173,25 @@ export default function App() {
     const n = rawData.length;
     const firstYear = rawData[0].year;
     const lastYear = rawData[n - 1].year;
-    // Usamos años relativos (1, 2, 3...) para mejorar la estabilidad numérica
-    // y evitar que el modelo logarítmico se comporte como uno lineal
-    const regData = rawData.map((p, i) => ({ x: i + 1, y: p.tdpa }));
+
+    // Usamos años de calendario reales directamente para que coincidan al 100% con Excel
+    const regData = rawData.map(p => ({ x: p.year, y: p.tdpa }));
 
     const lin = linearRegression(regData);
-    const linPredict = (year: number) => lin.m * (year - firstYear + 1) + lin.b;
+    const linPredict = (year: number) => lin.m * year + lin.b;
     const linGrowth = (Math.pow(linPredict(lastYear) / linPredict(firstYear), 1 / (lastYear - firstYear)) - 1) * 100;
     
     const exp = exponentialRegression(regData);
-    const expPredict = (year: number) => exp.a * Math.exp(exp.b * (year - firstYear + 1));
+    const expPredict = (year: number) => exp.a * Math.exp(exp.b * year);
     const expGrowth = (Math.exp(exp.b) - 1) * 100;
 
     const log = logarithmicRegression(regData);
-    const logPredict = (year: number) => log.a * Math.log(year - firstYear + 1) + log.b;
+    const logPredict = (year: number) => log.a * Math.log(year) + log.b;
     const logGrowth = (Math.pow(logPredict(lastYear) / logPredict(firstYear), 1 / (lastYear - firstYear)) - 1) * 100;
 
     return [
       {
-        name: "Lineal",
+        name: "Mínimos Cuadrados (Lineal)",
         equation: `y = ${lin.m.toFixed(3)}x ${lin.b >= 0 ? '+' : ''}${lin.b.toFixed(2)}`,
         r2: lin.r2,
         growthRate: linGrowth,
@@ -258,7 +258,7 @@ export default function App() {
       };
     }
 
-    const r_lineal = regressionModels.find(m => m.name === 'Lineal')?.growthRate ?? 0;
+    const r_lineal = regressionModels.find(m => m.name.includes('Lineal'))?.growthRate ?? 0;
     const r_exponencial = regressionModels.find(m => m.name === 'Exponencial')?.growthRate ?? 0;
     const r_logaritmica = regressionModels.find(m => m.name === 'Logarítmica')?.growthRate ?? 0;
     const cagrRate = cagrResult.rate;
@@ -283,7 +283,7 @@ export default function App() {
       return {
         method: 'CAGR',
         rate: cagrRate,
-        reason: `Ninguna regresión supera R² de 0.85. Dado que la tasa CAGR (${cagrRate.toFixed(2)}%) es mayor que las tres de regresión (Lineal: ${r_lineal.toFixed(2)}%, Exponencial: ${r_exponencial.toFixed(2)}%, Logarítmica: ${r_logaritmica.toFixed(2)}%) y menor que la media geométrica (${tf.toFixed(2)}%), se selecciona la tasa CAGR.`
+        reason: `Ninguna regresión supera R² de 0.85. Dado que la tasa CAGR (${cagrRate.toFixed(2)}%) es mayor que las tres de regresión (Mínimos Cuadrados (Lineal): ${r_lineal.toFixed(2)}%, Exponencial: ${r_exponencial.toFixed(2)}%, Logarítmica: ${r_logaritmica.toFixed(2)}%) y menor que la media geométrica (${tf.toFixed(2)}%), se selecciona la tasa CAGR.`
       };
     } else {
       let detail = '';
@@ -308,7 +308,7 @@ export default function App() {
 
   const navItems = [
     { id: 'datos', label: 'Datos', icon: Database, color: 'text-blue-500' },
-    { id: 'lineal', label: 'Lineal', icon: LineChartIcon, color: 'text-emerald-500' },
+    { id: 'lineal', label: 'Mínimos Cuadrados (Lineal)', icon: LineChartIcon, color: 'text-emerald-500' },
     { id: 'exponencial', label: 'Exponencial', icon: Activity, color: 'text-orange-500' },
     { id: 'logaritmica', label: 'Logarítmica', icon: BarChart3, color: 'text-purple-500' },
     { id: 'geometrica', label: 'Media Geométrica', icon: Sigma, color: 'text-cyan-500' },
@@ -433,9 +433,10 @@ export default function App() {
       case 'lineal':
       case 'exponencial':
       case 'logaritmica':
-        const model = regressionModels.find(m => 
-          m.name.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "") === activeSection
-        ) || regressionModels[0];
+        const model = regressionModels.find(m => {
+          const normalizedName = m.name.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+          return normalizedName === activeSection || (activeSection === 'lineal' && normalizedName.includes('lineal'));
+        }) || regressionModels[0];
         return (
           <div className="space-y-8">
             <div className="bg-white p-8 rounded-3xl shadow-sm border border-black/5">
@@ -445,6 +446,7 @@ export default function App() {
                   <span className="sm:hidden">
                     {model.name === 'Exponencial' ? 'Modelo Exp.' : 
                      model.name === 'Logarítmica' ? 'Modelo Log.' : 
+                     model.name.includes('Lineal') ? 'Mínimos Cuadrados' :
                      `Modelo ${model.name}`}
                   </span>
                 </h2>
@@ -461,21 +463,21 @@ export default function App() {
                     <YAxis type="number" dataKey="y" name="TDPA" domain={['dataMin - 100', 'auto']} tick={{ fontSize: 13, fontFamily: 'JetBrains Mono' }} />
                     <Tooltip cursor={{ strokeDasharray: '3 3' }} wrapperStyle={{ fontFamily: 'JetBrains Mono' }} formatter={(value: any, name: any) => [typeof value === 'number' ? value.toLocaleString('en-US', { maximumFractionDigits: 1 }) : value, name]} />
                     <Scatter 
-                      name="Datos" 
-                      data={rawData.map(p => ({ x: p.year, y: p.tdpa }))} 
-                      fill="#8E9299" 
+                     name="Datos" 
+                     data={rawData.map(p => ({ x: p.year, y: p.tdpa }))} 
+                     fill="#8E9299" 
                     />
                     <Scatter 
-                      name="Tendencia" 
-                      data={model.name === 'Lineal' ? [
-                        { x: rawData[0].year, y: model.predict(rawData[0].year) },
-                        { x: rawData[rawData.length-1].year, y: model.predict(rawData[rawData.length-1].year) }
-                      ] : Array.from({ length: 50 }, (_, i) => {
-                        const year = rawData[0].year + (i / 49) * (rawData[rawData.length-1].year - rawData[0].year);
-                        return { x: year, y: model.predict(year) };
-                      })} 
-                      line={{ stroke: '#5A5A40', strokeWidth: 4 }} 
-                      shape={() => null}
+                     name="Tendencia" 
+                     data={model.name.includes('Lineal') ? [
+                       { x: rawData[0].year, y: model.predict(rawData[0].year) },
+                       { x: rawData[rawData.length-1].year, y: model.predict(rawData[rawData.length-1].year) }
+                     ] : Array.from({ length: 50 }, (_, i) => {
+                       const year = rawData[0].year + (i / 49) * (rawData[rawData.length-1].year - rawData[0].year);
+                       return { x: year, y: model.predict(year) };
+                     })} 
+                     line={{ stroke: '#5A5A40', strokeWidth: 4 }} 
+                     shape={() => null}
                     />
                   </ScatterChart>
                 </ResponsiveContainer>
@@ -706,13 +708,13 @@ export default function App() {
         );
 
       case 'resumen': {
-        const linModel = regressionModels.find(m => m.name === 'Lineal');
+        const linModel = regressionModels.find(m => m.name.includes('Lineal'));
         const expModel = regressionModels.find(m => m.name === 'Exponencial');
         const logModel = regressionModels.find(m => m.name === 'Logarítmica');
 
         const summaryCards = [
           {
-            name: 'Lineal',
+            name: 'Mínimos Cuadrados (Lineal)',
             rate: linModel ? linModel.growthRate : 0,
             r2: linModel ? linModel.r2 : 0,
             equation: linModel ? linModel.equation : 'N/A',
@@ -776,7 +778,7 @@ export default function App() {
         const chartRates = summaryCards.map(c => ({
           name: c.name,
           rate: parseFloat(c.rate.toFixed(2)),
-          color: c.name === 'Lineal' ? '#10B981' : c.name === 'Exponencial' ? '#F97316' : c.name === 'Logarítmica' ? '#A855F7' : c.name === 'Media Geométrica' ? '#06B6D4' : '#D97706'
+          color: c.name.includes('Lineal') ? '#10B981' : c.name === 'Exponencial' ? '#F97316' : c.name === 'Logarítmica' ? '#A855F7' : c.name === 'Media Geométrica' ? '#06B6D4' : '#D97706'
         }));
 
         const maxRate = Math.max(...chartRates.map(d => d.rate), 1);
@@ -949,12 +951,12 @@ export default function App() {
             </div>
             <div className="bg-[#5A5A40] text-white p-6 rounded-[24px] shadow-xl relative overflow-hidden">
               <div className="relative z-10 grid grid-cols-1 md:grid-cols-2 gap-6 items-center">
-                <div className="space-y-6">
+                <div className="space-y-4">
                   <div className="flex items-center gap-3">
                     <TrendingUp className="w-6 h-6 text-[#F27D26]" />
                     <h2 className="font-serif text-2xl italic">Conclusión Técnica</h2>
                   </div>
-                  <p className="text-base leading-relaxed opacity-90 font-light">
+                  <p className="text-base leading-relaxed opacity-95 font-light">
                     {decisionResult.method !== 'Media Geométrica' && decisionResult.method !== 'CAGR' ? (
                       <>
                         El modelo <span className="font-bold text-[#F27D26]">{decisionResult.method}</span> presenta un ajuste representativo con un 
@@ -972,10 +974,28 @@ export default function App() {
                       </>
                     )}
                   </p>
+
+                  <div className="pt-4 border-t border-white/10 space-y-3 text-xs leading-relaxed">
+                    <div>
+                      <span className="font-bold uppercase tracking-wider text-[10px] text-[#F27D26] block mb-1">Criterio de Decisión:</span>
+                      <p className="opacity-80">
+                        Si alguna de las regresiones obtiene un coeficiente de determinación <span className="font-bold">R² &gt; 0.85</span>, se selecciona el modelo de mejor ajuste. De lo contrario, si la tasa del <span className="font-bold">CAGR</span> es mayor que las tres de regresión y menor que la <span className="font-bold">Media Geométrica (Tf)</span>, se selecciona la tasa CAGR. Si es negativa o mayor/igual (mucho mayor) a la media geométrica, se selecciona la Media Geométrica.
+                      </p>
+                    </div>
+                    <div>
+                      <span className="font-bold uppercase tracking-wider text-[10px] text-[#F27D26] block mb-1">Aplicación en este caso:</span>
+                      <p className="font-mono text-[11px] bg-black/20 p-2 rounded-lg border border-white/5">
+                        {decisionResult.reason}
+                      </p>
+                    </div>
+                  </div>
                 </div>
                 <div className="flex flex-col items-center justify-center p-6 bg-white/10 backdrop-blur-md rounded-[24px] border border-white/20">
-                  <span className="text-xs uppercase font-bold tracking-[0.2em] opacity-60 mb-2">Tasa de Crecimiento Final</span>
-                  <span className="text-5xl font-serif text-[#F27D26]">{finalGrowthRate.toFixed(1)}%</span>
+                  <span className="text-xs uppercase font-bold tracking-[0.2em] opacity-60 mb-1">Tasa Elegida (Criterio de Decisión)</span>
+                  <span className="text-5xl font-serif text-[#F27D26] font-bold">{finalGrowthRate.toFixed(2)}%</span>
+                  <span className="mt-2 text-xs font-mono font-bold px-3 py-1 bg-white/10 rounded-full uppercase tracking-wider text-white">
+                    Método: {decisionResult.method}
+                  </span>
                   <div className="mt-4 flex gap-4 text-xs uppercase font-bold tracking-widest opacity-40">
                     <span>{rawData[0]?.year} → {rawData[rawData.length-1]?.year}</span>
                     <span>•</span>
@@ -1025,7 +1045,8 @@ export default function App() {
               >
                 <span className="hidden sm:inline">{item.label}</span>
                 <span className="sm:hidden">
-                  {item.label === 'Exponencial' ? 'Exp.' : 
+                  {item.label.includes('Lineal') ? 'Mín. Cuadr.' : 
+                   item.label === 'Exponencial' ? 'Exp.' : 
                    item.label === 'Logarítmica' ? 'Log.' : 
                    item.label === 'Media Geométrica' ? 'Geom.' :
                    item.label === 'CAGR (Anual Compuesto)' ? 'CAGR' :
