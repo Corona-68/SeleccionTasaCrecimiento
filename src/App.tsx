@@ -29,7 +29,8 @@ import {
   Sigma,
   CheckCircle2,
   LayoutDashboard,
-  Percent
+  Percent,
+  BookOpen
 } from 'lucide-react';
 import { clsx, type ClassValue } from 'clsx';
 import { twMerge } from 'tailwind-merge';
@@ -61,7 +62,7 @@ interface RegressionResult {
   tdpai: number;
 }
 
-type Section = 'dashboard' | 'datos' | 'lineal' | 'exponencial' | 'logaritmica' | 'geometrica' | 'cagr' | 'resumen' | 'resultados';
+type Section = 'dashboard' | 'datos' | 'lineal' | 'exponencial' | 'logaritmica' | 'geometrica' | 'cagr' | 'resumen' | 'resultados' | 'fundamento';
 
 // --- Math Utilities ---
 
@@ -106,6 +107,7 @@ const logarithmicRegression = (data: { x: number; y: number }[]) => {
 
 export default function App() {
   const [activeSection, setActiveSection] = useState<Section>('dashboard');
+  const [fundamentoTab, setFundamentoTab] = useState<'teoria' | 'memoria'>('teoria');
   const [inputText, setInputText] = useState<string>(
     "5782\n5711\n5815\n5876\n6155\n6035\n6199\n6406\n6316\n6217\n5215\n6125\n6653\n6008\n6563"
   );
@@ -306,6 +308,42 @@ export default function App() {
     return decisionResult.rate;
   }, [decisionResult]);
 
+  const mathMemory = useMemo(() => {
+    if (rawData.length === 0) return null;
+    const n = rawData.length;
+    
+    // Linear intermediates
+    let sumX = 0, sumY = 0, sumXY = 0, sumX2 = 0, sumY2 = 0;
+    rawData.forEach(p => {
+      sumX += p.year;
+      sumY += p.tdpa;
+      sumXY += p.year * p.tdpa;
+      sumX2 += p.year * p.year;
+      sumY2 += p.tdpa * p.tdpa;
+    });
+    
+    const xMean = sumX / n;
+    const yMean = sumY / n;
+    
+    const linModel = regressionModels.find(m => m.name.includes('Lineal'));
+    const expModel = regressionModels.find(m => m.name === 'Exponencial');
+    const logModel = regressionModels.find(m => m.name === 'Logarítmica');
+    
+    return {
+      n,
+      sumX,
+      sumY,
+      sumXY,
+      sumX2,
+      sumY2,
+      xMean,
+      yMean,
+      linModel,
+      expModel,
+      logModel,
+    };
+  }, [rawData, regressionModels]);
+
   const navItems = [
     { id: 'datos', label: 'Datos', icon: Database, color: 'text-blue-500' },
     { id: 'lineal', label: 'Mínimos Cuadrados (Lineal)', icon: LineChartIcon, color: 'text-emerald-500' },
@@ -314,6 +352,7 @@ export default function App() {
     { id: 'geometrica', label: 'Media Geométrica', icon: Sigma, color: 'text-cyan-500' },
     { id: 'cagr', label: 'CAGR (Anual Compuesto)', icon: Percent, color: 'text-amber-500' },
     { id: 'resumen', label: 'Resumen', icon: TableIcon, color: 'text-violet-500' },
+    { id: 'fundamento', label: 'Fundamentos y Memoria', icon: BookOpen, color: 'text-[#F27D26]' },
     { id: 'resultados', label: 'Resultados', icon: CheckCircle2, color: 'text-rose-500' },
   ];
 
@@ -338,6 +377,7 @@ export default function App() {
                   <span className="sm:hidden">
                     {item.label === 'Exponencial' ? 'Exp.' : 
                      item.label === 'Logarítmica' ? 'Log.' : 
+                     item.label === 'Fundamentos y Memoria' ? 'Fundam.' :
                      item.label}
                   </span>
                 </span>
@@ -922,6 +962,463 @@ export default function App() {
         );
       }
 
+      case 'fundamento':
+        return (
+          <div className="space-y-8">
+            <div className="bg-white p-6 md:p-8 rounded-3xl shadow-sm border border-black/5">
+              <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-8 pb-6 border-b border-black/5">
+                <div>
+                  <h2 className="font-serif text-3xl italic text-[#5A5A40] flex items-center gap-3">
+                    <BookOpen className="w-8 h-8 text-[#F27D26]" />
+                    Fundamentos Matemáticos y Memoria de Cálculo
+                  </h2>
+                  <p className="text-sm text-[#8E9299] mt-1">
+                    Análisis teórico y matemático de cada método de proyección con sustitución de datos reales.
+                  </p>
+                </div>
+                {/* Tabs */}
+                <div className="flex bg-[#F5F2ED] p-1.5 rounded-xl self-start md:self-auto">
+                  <button
+                    onClick={() => setFundamentoTab('teoria')}
+                    className={cn(
+                      "px-4 py-2 rounded-lg text-xs font-bold uppercase tracking-wider transition-all",
+                      fundamentoTab === 'teoria'
+                        ? "bg-[#5A5A40] text-white shadow-sm"
+                        : "text-[#8E9299] hover:text-[#5A5A40]"
+                    )}
+                  >
+                    Fundamentos Teóricos
+                  </button>
+                  <button
+                    onClick={() => setFundamentoTab('memoria')}
+                    className={cn(
+                      "px-4 py-2 rounded-lg text-xs font-bold uppercase tracking-wider transition-all",
+                      fundamentoTab === 'memoria'
+                        ? "bg-[#5A5A40] text-white shadow-sm"
+                        : "text-[#8E9299] hover:text-[#5A5A40]"
+                    )}
+                  >
+                    Memoria de Cálculo Activa
+                  </button>
+                </div>
+              </div>
+
+              {fundamentoTab === 'teoria' ? (
+                <div className="grid grid-cols-1 gap-8">
+                  {/* Método 1: Mínimos Cuadrados */}
+                  <div className="bg-[#F5F2ED]/50 p-6 rounded-2xl border border-[#5A5A40]/10 space-y-4">
+                    <div className="flex items-center gap-3 border-b border-[#5A5A40]/10 pb-3">
+                      <div className="w-8 h-8 rounded-lg bg-emerald-500/10 flex items-center justify-center text-emerald-600 font-bold font-serif italic text-lg">1</div>
+                      <h3 className="font-serif text-xl italic text-[#5A5A40]">Mínimos Cuadrados (Regresión Lineal)</h3>
+                    </div>
+                    <div className="space-y-3 text-sm text-[#5A5A40]/90">
+                      <p>
+                        Ajusta una línea recta a los datos históricos del TDPA mediante la minimización de la suma de los errores al cuadrado. Es el método estándar de regresión lineal.
+                      </p>
+                      <div className="bg-white p-4 rounded-xl border border-[#5A5A40]/5 font-mono text-xs space-y-2">
+                        <div className="font-bold text-gray-700">Fórmula General:</div>
+                        <div className="text-[#F27D26] text-sm font-semibold">y = m · x + b</div>
+                        <div className="pt-2 border-t border-black/5 space-y-1 text-gray-600">
+                          <div>Donde:</div>
+                          <div>• <span className="font-bold">y</span>: TDPA proyectado</div>
+                          <div>• <span className="font-bold">x</span>: Año calendario (por ejemplo, 2010, 2011, ...)</div>
+                          <div>• <span className="font-bold">m</span>: Pendiente de la recta (Tasa incremental anual absoluta)</div>
+                          <div>• <span className="font-bold">b</span>: Intercepto con el eje Y</div>
+                        </div>
+                      </div>
+                      <div className="bg-white p-4 rounded-xl border border-[#5A5A40]/5 font-mono text-xs space-y-3">
+                        <div className="font-bold text-gray-700">Cálculo de Parámetros:</div>
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                          <div className="p-3 bg-black/5 rounded-lg">
+                            <span className="font-bold block text-[#F27D26] mb-1">Pendiente (m):</span>
+                            <div className="text-center py-2 text-base font-serif">
+                              m = [n·∑xy - ∑x·∑y] / [n·∑x² - (∑x)²]
+                            </div>
+                          </div>
+                          <div className="p-3 bg-black/5 rounded-lg">
+                            <span className="font-bold block text-[#F27D26] mb-1">Intercepto (b):</span>
+                            <div className="text-center py-2 text-base font-serif">
+                              b = [∑y - m·∑x] / n
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                      <div className="bg-white p-4 rounded-xl border border-[#5A5A40]/5 font-mono text-xs space-y-2">
+                        <div className="font-bold text-gray-700">Coeficiente de Determinación (R²):</div>
+                        <p className="text-gray-600">
+                          Mide el porcentaje de variación del TDPA explicado por el año. Un valor cercano a 1.0 representa un ajuste perfecto.
+                        </p>
+                        <div className="text-center py-2 text-base font-serif">
+                          R² = 1 - (SS_res / SS_tot)
+                        </div>
+                        <div className="text-gray-500 text-[10px] space-y-1">
+                          <div>• SS_res = ∑(y_i - f(x_i))² : Suma de cuadrados de los residuos</div>
+                          <div>• SS_tot = ∑(y_i - y_media)² : Suma total de cuadrados de las diferencias respecto a la media</div>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Método 2: Regresión Exponencial */}
+                  <div className="bg-[#F5F2ED]/50 p-6 rounded-2xl border border-[#5A5A40]/10 space-y-4">
+                    <div className="flex items-center gap-3 border-b border-[#5A5A40]/10 pb-3">
+                      <div className="w-8 h-8 rounded-lg bg-orange-500/10 flex items-center justify-center text-orange-600 font-bold font-serif italic text-lg">2</div>
+                      <h3 className="font-serif text-xl italic text-[#5A5A40]">Regresión Exponencial</h3>
+                    </div>
+                    <div className="space-y-3 text-sm text-[#5A5A40]/90">
+                      <p>
+                        Asume un crecimiento porcentual compuesto constante año con año. El modelo se linealiza aplicando logaritmo natural a la variable de tráfico (Y).
+                      </p>
+                      <div className="bg-white p-4 rounded-xl border border-[#5A5A40]/5 font-mono text-xs space-y-2">
+                        <div className="font-bold text-gray-700">Fórmula General:</div>
+                        <div className="text-[#F27D26] text-sm font-semibold">y = a · e^(b · x)</div>
+                        <div className="pt-2 border-t border-black/5 space-y-1 text-gray-600">
+                          <div>Donde:</div>
+                          <div>• <span className="font-bold">y</span>: TDPA proyectado</div>
+                          <div>• <span className="font-bold">x</span>: Año calendario</div>
+                          <div>• <span className="font-bold">a, b</span>: Coeficientes obtenidos de la regresión lineal de ln(y) vs x</div>
+                          <div>• <span className="font-bold">Tasa de crecimiento implícita (r%)</span>: <span className="font-bold text-[#F27D26]">(e^b - 1) · 100</span></div>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Método 3: Regresión Logarítmica */}
+                  <div className="bg-[#F5F2ED]/50 p-6 rounded-2xl border border-[#5A5A40]/10 space-y-4">
+                    <div className="flex items-center gap-3 border-b border-[#5A5A40]/10 pb-3">
+                      <div className="w-8 h-8 rounded-lg bg-purple-500/10 flex items-center justify-center text-purple-600 font-bold font-serif italic text-lg">3</div>
+                      <h3 className="font-serif text-xl italic text-[#5A5A40]">Regresión Logarítmica</h3>
+                    </div>
+                    <div className="space-y-3 text-sm text-[#5A5A40]/90">
+                      <p>
+                        Representa un crecimiento rápido al principio que se desacelera con el tiempo. Se linealiza aplicando logaritmo natural al año (X).
+                      </p>
+                      <div className="bg-white p-4 rounded-xl border border-[#5A5A40]/5 font-mono text-xs space-y-2">
+                        <div className="font-bold text-gray-700">Fórmula General:</div>
+                        <div className="text-[#F27D26] text-sm font-semibold">y = a · ln(x) + b</div>
+                        <div className="pt-2 border-t border-black/5 space-y-1 text-gray-600">
+                          <div>Donde:</div>
+                          <div>• <span className="font-bold">y</span>: TDPA proyectado</div>
+                          <div>• <span className="font-bold">x</span>: Año calendario</div>
+                          <div>• <span className="font-bold">a, b</span>: Coeficientes obtenidos al mapear los años a su logaritmo natural</div>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Método 4: Media Geométrica */}
+                  <div className="bg-[#F5F2ED]/50 p-6 rounded-2xl border border-[#5A5A40]/10 space-y-4">
+                    <div className="flex items-center gap-3 border-b border-[#5A5A40]/10 pb-3">
+                      <div className="w-8 h-8 rounded-lg bg-cyan-500/10 flex items-center justify-center text-cyan-600 font-bold font-serif italic text-lg">4</div>
+                      <h3 className="font-serif text-xl italic text-[#5A5A40]">Media Geométrica (Tf)</h3>
+                    </div>
+                    <div className="space-y-3 text-sm text-[#5A5A40]/90">
+                      <p>
+                        Calcula las tasas de crecimiento porcentual interanual reales de la serie y obtiene el promedio geométrico de los factores positivos admisibles.
+                      </p>
+                      <div className="bg-white p-4 rounded-xl border border-[#5A5A40]/5 font-mono text-xs space-y-2">
+                        <div className="font-bold text-gray-700">Pasos de Cálculo:</div>
+                        <div className="space-y-1.5 text-gray-600">
+                          <div>1. Calcular tasas interanuales: <span className="font-bold text-[#F27D26]">r_t = (TDPA_t / TDPA_t-1 - 1) · 100</span></div>
+                          <div>2. Filtrar tasas: Se conservan únicamente las tasas mayores a <span className="font-bold">1.0%</span> y menores o iguales a la tasa límite <span className="font-bold">Tc Max ({tcMax}%)</span>. De lo contrario, se asigna 1.0%.</div>
+                          <div>3. Obtener el promedio geométrico directo de las tasas válidas:</div>
+                          <div className="text-center py-2 text-base font-serif font-bold text-gray-800 bg-black/5 rounded-lg">
+                            Tf = ( r_filtrada,1 · r_filtrada,2 · ... · r_filtrada,k ) ^ (1/k)
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Método 5: CAGR */}
+                  <div className="bg-[#F5F2ED]/50 p-6 rounded-2xl border border-[#5A5A40]/10 space-y-4">
+                    <div className="flex items-center gap-3 border-b border-[#5A5A40]/10 pb-3">
+                      <div className="w-8 h-8 rounded-lg bg-amber-500/10 flex items-center justify-center text-amber-600 font-bold font-serif italic text-lg">5</div>
+                      <h3 className="font-serif text-xl italic text-[#5A5A40]">Tasa CAGR (Crecimiento Anual Compuesto)</h3>
+                    </div>
+                    <div className="space-y-3 text-sm text-[#5A5A40]/90">
+                      <p>
+                        Ignora las fluctuaciones intermedias de la serie, evaluando únicamente la tasa de crecimiento anualizada uniforme que conecta el año inicial con el año final.
+                      </p>
+                      <div className="bg-white p-4 rounded-xl border border-[#5A5A40]/5 font-mono text-xs space-y-2">
+                        <div className="font-bold text-gray-700">Fórmula de Cálculo:</div>
+                        <div className="text-[#F27D26] text-sm font-semibold">CAGR = ( TDPA_final / TDPA_inicial ) ^ ( 1 / n_años ) - 1</div>
+                        <div className="pt-2 border-t border-black/5 space-y-1 text-gray-600">
+                          <div>Donde:</div>
+                          <div>• <span className="font-bold">n_años</span>: Año final - Año inicial</div>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              ) : (
+                // MEMORIA DE CÁLCULO ACTIVA
+                <div className="space-y-8 font-mono text-xs text-[#5A5A40]">
+                  {mathMemory ? (
+                    <>
+                      {/* Resumen de Datos Activos */}
+                      <div className="bg-white p-6 rounded-2xl border border-black/5 space-y-4">
+                        <h4 className="font-serif text-base italic text-[#5A5A40] font-bold border-b border-black/5 pb-2">1. Resumen de Variables y Sumatorias (Serie Actual)</h4>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4 text-[11px]">
+                          <div className="p-3 bg-[#F5F2ED] rounded-xl">
+                            <span className="text-[#8E9299] block uppercase text-[9px] font-bold">Número de años (n):</span>
+                            <span className="text-lg font-bold text-[#5A5A40]">{mathMemory.n}</span>
+                          </div>
+                          <div className="p-3 bg-[#F5F2ED] rounded-xl">
+                            <span className="text-[#8E9299] block uppercase text-[9px] font-bold">Rango de Años:</span>
+                            <span className="text-base font-bold text-[#5A5A40]">{rawData[0]?.year} - {rawData[rawData.length - 1]?.year}</span>
+                          </div>
+                          <div className="p-3 bg-[#F5F2ED] rounded-xl">
+                            <span className="text-[#8E9299] block uppercase text-[9px] font-bold">Media de Años (X̄):</span>
+                            <span className="text-base font-bold text-[#5A5A40]">{mathMemory.xMean.toFixed(2)}</span>
+                          </div>
+                          <div className="p-3 bg-[#F5F2ED] rounded-xl">
+                            <span className="text-[#8E9299] block uppercase text-[9px] font-bold">Media de TDPA (Ȳ):</span>
+                            <span className="text-base font-bold text-[#5A5A40]">{mathMemory.yMean.toFixed(1).toLocaleString()}</span>
+                          </div>
+                        </div>
+
+                        <div className="pt-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 text-[11px] border-t border-black/5">
+                          <div className="p-2.5 bg-black/5 rounded-lg">
+                            <span className="text-[#8E9299] block text-[9px] font-bold">∑ X (Suma de Años):</span>
+                            <span className="font-bold">{mathMemory.sumX}</span>
+                          </div>
+                          <div className="p-2.5 bg-black/5 rounded-lg">
+                            <span className="text-[#8E9299] block text-[9px] font-bold">∑ Y (Suma de TDPA):</span>
+                            <span className="font-bold">{mathMemory.sumY.toLocaleString()}</span>
+                          </div>
+                          <div className="p-2.5 bg-black/5 rounded-lg">
+                            <span className="text-[#8E9299] block text-[9px] font-bold">∑ X²:</span>
+                            <span className="font-bold">{mathMemory.sumX2.toLocaleString()}</span>
+                          </div>
+                          <div className="p-2.5 bg-black/5 rounded-lg">
+                            <span className="text-[#8E9299] block text-[9px] font-bold">∑ XY:</span>
+                            <span className="font-bold">{mathMemory.sumXY.toLocaleString()}</span>
+                          </div>
+                          <div className="p-2.5 bg-black/5 rounded-lg">
+                            <span className="text-[#8E9299] block text-[9px] font-bold">∑ Y²:</span>
+                            <span className="font-bold">{mathMemory.sumY2.toLocaleString()}</span>
+                          </div>
+                        </div>
+                      </div>
+
+                      {/* Regresión Lineal Activa */}
+                      <div className="bg-white p-6 rounded-2xl border border-black/5 space-y-4">
+                        <div className="flex items-center justify-between border-b border-black/5 pb-2">
+                          <h4 className="font-serif text-base italic text-[#5A5A40] font-bold">2. Desarrollo Mínimos Cuadrados (Lineal)</h4>
+                          <span className="text-xs bg-emerald-500/10 text-emerald-600 px-2 py-0.5 rounded-full font-bold">R² = {mathMemory.linModel?.r2.toFixed(4)}</span>
+                        </div>
+                        <div className="space-y-3">
+                          <div className="p-3 bg-[#F5F2ED] rounded-xl space-y-1.5">
+                            <span className="font-bold block text-[10px] text-gray-500 uppercase">Cálculo de Pendiente (m):</span>
+                            <div className="bg-white/80 p-2 rounded-lg border border-black/5 overflow-x-auto">
+                              m = ({mathMemory.n} · {mathMemory.sumXY.toLocaleString()} - {mathMemory.sumX} · {mathMemory.sumY.toLocaleString()}) / ({mathMemory.n} · {mathMemory.sumX2.toLocaleString()} - {mathMemory.sumX}²)
+                            </div>
+                            <div className="text-[11px] font-bold text-[#F27D26]">
+                              m = {mathMemory.linModel?.cte1?.toFixed(5)}
+                            </div>
+                          </div>
+
+                          <div className="p-3 bg-[#F5F2ED] rounded-xl space-y-1.5">
+                            <span className="font-bold block text-[10px] text-gray-500 uppercase">Cálculo de Intercepto (b):</span>
+                            <div className="bg-white/80 p-2 rounded-lg border border-black/5 overflow-x-auto">
+                              b = ({mathMemory.sumY.toLocaleString()} - ({mathMemory.linModel?.cte1?.toFixed(5)}) · {mathMemory.sumX}) / {mathMemory.n}
+                            </div>
+                            <div className="text-[11px] font-bold text-[#F27D26]">
+                              b = {mathMemory.linModel?.cte2?.toFixed(2)}
+                            </div>
+                          </div>
+
+                          <div className="p-3 bg-[#F5F2ED] rounded-xl space-y-1.5">
+                            <span className="font-bold block text-[10px] text-gray-500 uppercase">Ecuación Ajustada:</span>
+                            <div className="text-sm font-bold text-[#5A5A40] font-mono bg-white/80 p-2.5 rounded-lg border border-black/5">
+                              {mathMemory.linModel?.equation}
+                            </div>
+                          </div>
+
+                          <div className="p-3 bg-[#F5F2ED] rounded-xl space-y-1.5">
+                            <span className="font-bold block text-[10px] text-gray-500 uppercase">Tasa de crecimiento resultante (compuesta):</span>
+                            <div className="text-xs text-gray-600 space-y-1">
+                              <div>• Tráfico proyectado en primer año ({rawData[0]?.year}): <span className="font-bold">{mathMemory.linModel?.tdpa0.toFixed(2)}</span></div>
+                              <div>• Tráfico proyectado en último año ({rawData[rawData.length-1]?.year}): <span className="font-bold">{mathMemory.linModel?.tdpai.toFixed(2)}</span></div>
+                              <div>• Fórmula de la tasa: [ ({mathMemory.linModel?.tdpai.toFixed(2)} / {mathMemory.linModel?.tdpa0.toFixed(2)}) ^ (1 / {mathMemory.n - 1}) - 1 ] · 100</div>
+                            </div>
+                            <div className="text-sm font-bold text-[#F27D26] mt-2">
+                              Tasa Lineal = {mathMemory.linModel?.growthRate.toFixed(2)}%
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+
+                      {/* Regresión Exponencial Activa */}
+                      <div className="bg-white p-6 rounded-2xl border border-black/5 space-y-4">
+                        <div className="flex items-center justify-between border-b border-black/5 pb-2">
+                          <h4 className="font-serif text-base italic text-[#5A5A40] font-bold">3. Desarrollo de Regresión Exponencial</h4>
+                          <span className="text-xs bg-orange-500/10 text-orange-600 px-2 py-0.5 rounded-full font-bold">R² = {mathMemory.expModel?.r2.toFixed(4)}</span>
+                        </div>
+                        <div className="space-y-3">
+                          <div className="p-3 bg-[#F5F2ED] rounded-xl space-y-1.5">
+                            <span className="font-bold block text-[10px] text-gray-500 uppercase">Coeficientes calculados:</span>
+                            <div className="text-xs text-gray-600 space-y-1">
+                              <div>• Coeficiente exponencial (a): <span className="font-bold">{mathMemory.expModel?.cte1?.toFixed(4)}</span></div>
+                              <div>• Factor del exponente (b): <span className="font-bold">{mathMemory.expModel?.cte2?.toFixed(6)}</span></div>
+                            </div>
+                          </div>
+                          <div className="p-3 bg-[#F5F2ED] rounded-xl space-y-1.5">
+                            <span className="font-bold block text-[10px] text-gray-500 uppercase">Ecuación Ajustada:</span>
+                            <div className="text-sm font-bold text-[#5A5A40] font-mono bg-white/80 p-2.5 rounded-lg border border-black/5">
+                              {mathMemory.expModel?.equation}
+                            </div>
+                          </div>
+                          <div className="p-3 bg-[#F5F2ED] rounded-xl space-y-1.5">
+                            <span className="font-bold block text-[10px] text-gray-500 uppercase">Cálculo de Tasa Exponencial:</span>
+                            <div className="text-xs text-gray-600">
+                              Fórmula: [ e ^ ({mathMemory.expModel?.cte2?.toFixed(6)}) - 1 ] · 100
+                            </div>
+                            <div className="text-sm font-bold text-[#F27D26] mt-2">
+                              Tasa Exponencial = {mathMemory.expModel?.growthRate.toFixed(2)}%
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+
+                      {/* Regresión Logarítmica Activa */}
+                      <div className="bg-white p-6 rounded-2xl border border-black/5 space-y-4">
+                        <div className="flex items-center justify-between border-b border-black/5 pb-2">
+                          <h4 className="font-serif text-base italic text-[#5A5A40] font-bold">4. Desarrollo de Regresión Logarítmica</h4>
+                          <span className="text-xs bg-purple-500/10 text-purple-600 px-2 py-0.5 rounded-full font-bold">R² = {mathMemory.logModel?.r2.toFixed(4)}</span>
+                        </div>
+                        <div className="space-y-3">
+                          <div className="p-3 bg-[#F5F2ED] rounded-xl space-y-1.5">
+                            <span className="font-bold block text-[10px] text-gray-500 uppercase">Coeficientes calculados:</span>
+                            <div className="text-xs text-gray-600 space-y-1">
+                              <div>• Coeficiente (a): <span className="font-bold">{mathMemory.logModel?.cte1?.toFixed(4)}</span></div>
+                              <div>• Intercepto (b): <span className="font-bold">{mathMemory.logModel?.cte2?.toFixed(4)}</span></div>
+                            </div>
+                          </div>
+                          <div className="p-3 bg-[#F5F2ED] rounded-xl space-y-1.5">
+                            <span className="font-bold block text-[10px] text-gray-500 uppercase">Ecuación Ajustada:</span>
+                            <div className="text-sm font-bold text-[#5A5A40] font-mono bg-white/80 p-2.5 rounded-lg border border-black/5">
+                              {mathMemory.logModel?.equation}
+                            </div>
+                          </div>
+                          <div className="p-3 bg-[#F5F2ED] rounded-xl space-y-1.5">
+                            <span className="font-bold block text-[10px] text-gray-500 uppercase">Tasa Logarítmica Resultante:</span>
+                            <div className="text-xs text-gray-600 space-y-1">
+                              <div>• Tráfico proyectado en primer año: <span className="font-bold">{mathMemory.logModel?.tdpa0.toFixed(2)}</span></div>
+                              <div>• Tráfico proyectado en último año: <span className="font-bold">{mathMemory.logModel?.tdpai.toFixed(2)}</span></div>
+                              <div>• Fórmula de la tasa: [ ({mathMemory.logModel?.tdpai.toFixed(2)} / {mathMemory.logModel?.tdpa0.toFixed(2)}) ^ (1 / {mathMemory.n - 1}) - 1 ] · 100</div>
+                            </div>
+                            <div className="text-sm font-bold text-[#F27D26] mt-2">
+                              Tasa Logarítmica = {mathMemory.logModel?.growthRate.toFixed(2)}%
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+
+                      {/* Media Geométrica Activa */}
+                      <div className="bg-white p-6 rounded-2xl border border-black/5 space-y-4">
+                        <h4 className="font-serif text-base italic text-[#5A5A40] font-bold border-b border-black/5 pb-2">5. Desarrollo de Media Geométrica (Tf)</h4>
+                        <div className="space-y-3">
+                          <p className="text-xs text-gray-600 leading-relaxed">
+                            Se calcula el producto de las tasas interanuales que cumplieron los filtros (tasas interanuales &gt; 1.0% y ≤ {tcMax}%), y luego se obtiene la raíz n-ésima.
+                          </p>
+                          <div className="p-3 bg-[#F5F2ED] rounded-xl space-y-2">
+                            <span className="font-bold block text-[10px] text-gray-500 uppercase">Tasas que pasaron el filtro:</span>
+                            <div className="flex flex-wrap gap-2 pt-1">
+                              {processedData
+                                .map((d, index) => {
+                                  if (d.interannualRate === undefined) return null;
+                                  const passed = d.interannualRate > 1.0 && d.interannualRate <= tcMax;
+                                  return (
+                                    <div 
+                                      key={index} 
+                                      className={cn(
+                                        "px-2 py-1 rounded border text-[11px] font-mono flex flex-col items-center",
+                                        passed 
+                                          ? "bg-cyan-500/10 border-cyan-500/20 text-cyan-700" 
+                                          : "bg-gray-100 border-gray-200 text-gray-400 line-through"
+                                      )}
+                                    >
+                                      <span className="text-[8px] uppercase tracking-wider text-gray-500 font-bold mb-0.5">{d.year - 1}→{d.year}</span>
+                                      <span className="font-bold">{d.interannualRate.toFixed(2)}%</span>
+                                    </div>
+                                  );
+                                })
+                              }
+                            </div>
+                          </div>
+
+                          <div className="p-3 bg-[#F5F2ED] rounded-xl space-y-1.5">
+                            <span className="font-bold block text-[10px] text-gray-500 uppercase">Cálculo del Promedio Geométrico de Tasas:</span>
+                            <div className="text-xs text-gray-600">
+                              <div>• Número de tasas aprobadas: <span className="font-bold">{n_filtered}</span></div>
+                              {n_filtered > 0 && (
+                                <div className="mt-1">
+                                  • Fórmula de resolución: ({processedData
+                                    .filter(d => d.interannualRate !== undefined && d.interannualRate > 1.0 && d.interannualRate <= tcMax)
+                                    .map(d => d.interannualRate!.toFixed(3))
+                                    .join(' · ')}
+                                  ) ^ (1 / {n_filtered})
+                                </div>
+                              )}
+                            </div>
+                            <div className="text-sm font-bold text-[#F27D26] mt-2">
+                              Tasa Media Geométrica (Tf) = {tf.toFixed(2)}%
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+
+                      {/* CAGR Activo */}
+                      <div className="bg-white p-6 rounded-2xl border border-black/5 space-y-4">
+                        <h4 className="font-serif text-base italic text-[#5A5A40] font-bold border-b border-black/5 pb-2">6. Desarrollo de Tasa CAGR</h4>
+                        <div className="space-y-3">
+                          <div className="p-3 bg-[#F5F2ED] rounded-xl space-y-1.5">
+                            <span className="font-bold block text-[10px] text-gray-500 uppercase">Sustitución en la fórmula:</span>
+                            <div className="text-xs text-gray-600 space-y-1">
+                              <div>• TDPA inicial ({cagrResult.firstYear}): <span className="font-bold">{cagrResult.v_inicial.toLocaleString()}</span></div>
+                              <div>• TDPA final ({cagrResult.lastYear}): <span className="font-bold">{cagrResult.v_final.toLocaleString()}</span></div>
+                              <div>• Período en años (n_años): <span className="font-bold">{cagrResult.n}</span></div>
+                              <div>• Fórmula de resolución: [ ({cagrResult.v_final.toLocaleString()} / {cagrResult.v_inicial.toLocaleString()}) ^ (1 / {cagrResult.n}) - 1 ] · 100</div>
+                            </div>
+                            <div className="text-sm font-bold text-[#F27D26] mt-2">
+                              Tasa CAGR = {cagrResult.rate.toFixed(2)}%
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+
+                      {/* Criterio de Selección Aplicado */}
+                      <div className="bg-[#5A5A40] text-white p-6 rounded-[24px] shadow-lg space-y-3">
+                        <h4 className="font-serif text-lg italic text-white font-bold border-b border-white/15 pb-2">7. Aplicación del Criterio de Selección de Tasa de Diseño</h4>
+                        <div className="text-xs leading-relaxed space-y-3">
+                          <div>
+                            <span className="text-[#F27D26] uppercase text-[10px] font-bold block mb-1">Criterio Aplicado:</span>
+                            <p className="opacity-90">
+                              {decisionResult.reason}
+                            </p>
+                          </div>
+                          <div className="pt-2 border-t border-white/10 flex items-center justify-between">
+                            <span className="font-bold uppercase tracking-wider text-[10px] text-[#F27D26]">Tasa Final de Diseño Seleccionada:</span>
+                            <span className="text-2xl font-bold font-serif text-[#F27D26] bg-white/10 px-3 py-1 rounded-lg">
+                              {finalGrowthRate.toFixed(2)}%
+                            </span>
+                          </div>
+                        </div>
+                      </div>
+                    </>
+                  ) : (
+                    <div className="p-6 text-center text-gray-500">
+                      Por favor, proporcione un conjunto de datos válido para visualizar la memoria de cálculo.
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+          </div>
+        );
+
       case 'resultados':
         return (
           <div className="space-y-6">
@@ -1050,6 +1547,7 @@ export default function App() {
                    item.label === 'Logarítmica' ? 'Log.' : 
                    item.label === 'Media Geométrica' ? 'Geom.' :
                    item.label === 'CAGR (Anual Compuesto)' ? 'CAGR' :
+                   item.label === 'Fundamentos y Memoria' ? 'Fundam.' :
                    item.label}
                 </span>
               </button>
